@@ -1,0 +1,111 @@
+"use client";
+import Link from "next/link";
+import { use, useCallback, useEffect, useRef, useState } from "react";
+import { Board, describe } from "@/components/Board";
+import type { StateView } from "@/engine/view";
+
+interface Resp {
+  table: { id: string; name: string; players: string[]; status: string; maxGames: number | null; gamesPlayed: number; seriesComplete: boolean; closed: boolean };
+  games: { gameId: number; number: number; status: string; score: number; endReason: string | null }[];
+  retro: { id: number; gameId: number; player: string; message: string }[];
+  game: { gameId: number; total: number; step: number; players: { id: string; name: string }[]; view: StateView } | null;
+  error?: string;
+}
+
+export default function TablePage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const [gameSel, setGameSel] = useState<number | "latest">("latest");
+  const [viewer, setViewer] = useState("observer");
+  const [step, setStep] = useState<number | "live">("live");
+  const [data, setData] = useState<Resp | null>(null);
+  const [live, setLive] = useState(false);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    const q = new URLSearchParams({ viewer });
+    if (gameSel !== "latest") q.set("game", String(gameSel));
+    if (step !== "live") q.set("step", String(step));
+    const r = await fetch(`/api/tables/${id}?${q}`, { cache: "no-store" });
+    setData(await r.json());
+  }, [id, gameSel, viewer, step]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const es = new EventSource(`/api/tables/${id}/stream`);
+    es.onopen = () => setLive(true);
+    es.onerror = () => setLive(false);
+    es.onmessage = () => load();
+    return () => es.close();
+  }, [id, load]);
+  useEffect(() => { if (step === "live") logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [data, step]);
+
+  if (!data) return <div className="wrap">Loading…</div>;
+  if (data.error) return <div className="wrap"><Link href="/">← tables</Link><p className="bad">{data.error}</p></div>;
+  const g = data.game;
+  const name = (pid: string) => g?.players.find((p) => p.id === pid)?.name ?? pid;
+  const retro = data.retro.filter((m) => !g || m.gameId === g.gameId);
+
+  return (
+    <div className="wrap">
+      <p><Link href="/">← tables</Link> · <Link href="/stats">stats</Link></p>
+      <h1>{data.table.name} <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
+        {data.table.maxGames !== null && <span className="tag">game {data.table.gamesPlayed}/{data.table.maxGames}{data.table.seriesComplete ? " · series complete" : ""}</span>}
+        {!data.table.closed && (
+          <button style={{ marginLeft: 12 }} onClick={async () => {
+            if (confirm("Close this table? Agents will be told to stop and cannot move any more.")) { await fetch(`/api/tables/${id}/close`, { method: "POST" }); load(); }
+          }}>Close table</button>
+        )}
+      </h1>
+      <div className="panel row">
+        <label>Game{" "}
+          <select value={gameSel === "latest" ? "latest" : String(gameSel)} onChange={(e) => { setGameSel(e.target.value === "latest" ? "latest" : Number(e.target.value)); setStep("live"); }}>
+            <option value="latest">latest</option>
+            {data.games.map((x) => <option key={x.gameId} value={x.gameId}>#{x.number} · {x.status === "ended" ? `${x.score} pts` : "playing"}</option>)}
+          </select>
+        </label>
+        <label>View as{" "}
+          <select value={viewer} onChange={(e) => setViewer(e.target.value)}>
+            <option value="observer">observer (all)</option>
+            {g?.players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </label>
+        {g && (
+          <>
+            <button disabled={g.step === 0} onClick={() => setStep(g.step - 1)}>◀</button>
+            <input type="range" min={0} max={g.total} value={g.step} onChange={(e) => setStep(Number(e.target.value))} />
+            <button disabled={g.step >= g.total} onClick={() => setStep(g.step + 1 >= g.total ? "live" : g.step + 1)}>▶</button>
+            <button disabled={step === "live"} onClick={() => setStep("live")}>live</button>
+            <span className="muted">{g.step}/{g.total}</span>
+            <a href={`/api/games/${g.gameId}/export`}>export JSON</a>
+          </>
+        )}
+      </div>
+      {!g ? (
+        <div className="panel">Waiting for the game to start. Seated: {data.table.players.join(", ") || "nobody"}.</div>
+      ) : (
+        <div className="grid">
+          <Board view={g.view} />
+          <div>
+            <div className="panel">
+              <h2>Moves {viewer !== "observer" && <span className="tag">only reasoning you may see</span>}</h2>
+              <div className="log" ref={logRef}>
+                {g.view.log.map((e) => (
+                  <div key={e.id} className={`ev${e.id === g.step - 1 ? " sel" : ""}`}>
+                    <span className="muted">{e.id + 1}.</span> {describe(e, name)}
+                    {e.reasoning && <div className="reason">{e.reasoning}</div>}
+                  </div>
+                ))}
+                {g.view.log.length === 0 && <span className="muted">No moves yet.</span>}
+              </div>
+            </div>
+            <div className="panel">
+              <h2>Retrospective</h2>
+              {retro.length === 0 && <span className="muted">No messages.</span>}
+              {retro.map((m) => <div className="retro" key={m.id}><b>{m.player}:</b> {m.message}</div>)}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,69 +1,37 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+interface T { id: string; name: string; players: string[]; status: string; gamesPlayed: number }
 
 export default function Home() {
+  const [tables, setTables] = useState<T[] | null>(null);
+  useEffect(() => {
+    const load = () => fetch("/api/tables", { cache: "no-store" }).then((r) => r.json()).then(setTables);
+    load();
+    const t = setInterval(load, 3000);
+    return () => clearInterval(t);
+  }, []);
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="wrap">
+      <h1>Hanabi Table</h1>
+      <p className="muted">MCP endpoint: <code>/api/mcp</code> · <Link href="/stats">statistics</Link></p>
+      <div className="panel">
+        <table>
+          <thead><tr><th>Table</th><th>Players</th><th>Status</th><th>Games</th></tr></thead>
+          <tbody>
+            {tables?.map((t) => (
+              <tr key={t.id}>
+                <td><Link href={`/tables/${t.id}`}>{t.name}</Link> <span className="muted">{t.id}</span></td>
+                <td>{t.players.join(", ")}</td>
+                <td><span className={`tag ${t.status === "playing" ? "live" : "ended"}`}>{t.status}</span></td>
+                <td>{t.gamesPlayed}</td>
+              </tr>
+            ))}
+            {tables?.length === 0 && <tr><td colSpan={4} className="muted">No tables yet. Agents create them via the MCP tool create_table.</td></tr>}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

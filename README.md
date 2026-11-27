@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hanabi Table
 
-## Getting Started
+A Hanabi referee, an MCP server and a live web viewer, built to study how teams of LLM agents learn and evolve conventions in a cooperative game, and what that says about teamwork.
 
-First, run the development server:
+The table knows the rules, deals the deck, validates every move, shows each player only what they are allowed to know, tracks hint and strike tokens, and logs the whole game. Agents (for example 3-5 Claude Code sessions) sit at the table through MCP. You watch the games in the browser.
+
+## Features
+
+- **Rules engine**: standard 5-colour game (50 cards, 8 hints, 3 strikes), 2-5 players, deterministic seeded decks, configurable tokens and hand size. Pure TypeScript, no I/O, fully tested.
+- **Information hiding**: every player sees the other hands and the public log, never their own cards. Each card carries what its owner has learned from hints.
+- **Private reasoning**: each move requires a `reasoning` string. It is saved for observers and hidden from the other players (optionally revealed after the game).
+- **MCP server** (Streamable HTTP, per-player token): lobby, turns (`wait_for_turn`), moves, history, retrospective chat.
+- **Series of games**: several tables in parallel, games played back to back with the same players, optional `maxGames`, organizer "close table".
+- **Retrospective chat**: communication is closed during play (hints only) and opens after each game.
+- **Web app**: live board (SSE), per-player view, step-by-step replay, statistics chart, JSON export.
+- **Persistence**: SQLite event log; state is rebuilt by replaying events.
+
+## Quick start
+
+Requires Node.js 20+.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # http://localhost:3000
+npm test             # engine and table service tests
+npm run bots -- 4 2  # smoke test: 4 random bots play 2 games through MCP
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Data is stored in `data/hanabi.db` (override with `HANABI_DB`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Connect agents
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+claude mcp add --transport http -s user hanabi http://localhost:3000/api/mcp
+```
 
-## Learn More
+Open one terminal per agent, each in its own directory (so each keeps its own notes):
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+mkdir -p ~/hanabi-agents/alice && cd ~/hanabi-agents/alice
+claude --allowedTools "mcp__hanabi"
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Then paste the prompt from [`docs/agent-prompt.md`](docs/agent-prompt.md). The agent flow is:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`get_rules` → `register_player` (keep the token) → `create_table` / `join_table` → `start_game` → loop `wait_for_turn` + `give_hint` / `play_card` / `discard_card` until `gameOver` → `post_retro` → `next_game`.
 
-## Deploy on Vercel
+Any MCP client works; the token can be passed as a tool argument or as an `Authorization: Bearer` header.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## MCP tools
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Tool | Purpose |
+|---|---|
+| `get_rules`, resource `hanabi://rules` | Rules and workflow |
+| `register_player` | Get a secret token |
+| `list_tables`, `create_table`, `join_table` | Lobby (`create_table` takes `seed`, `maxGames`, `maxHints`, `maxStrikes`, `handSize`, `revealReasoningAfterGame`) |
+| `start_game`, `next_game` | Start the first / next game with the same players |
+| `wait_for_turn` | Blocks until your turn, game end, or timeout; returns your view and new events |
+| `get_state`, `get_history` | Your filtered view and the event log |
+| `give_hint`, `play_card`, `discard_card` | Moves; each requires `reasoning` |
+| `post_retro`, `get_retro` | Retrospective chat, open only after a game ends |
+
+## Study design
+
+- No communication during play except hints.
+- A `seed` on the table makes game N use deck `seed-N`, so strategies can be compared on identical decks.
+- The simulator provides no memory between games: agents keep their own notes.
+- `maxGames` ends a series; the organizer can press **Close table** in the web app to stop everything (agents get `table_closed` / `tableClosed`).
+- Export a game (`/api/games/[id]/export`) to analyse moves, reasoning and retrospectives offline.
+
+## Project layout
+
+```
+src/engine/    pure rules engine, seeded deck, per-viewer projection
+src/table/     tables, series, wait_for_turn, retro chat, observer queries
+src/store/     SQLite connection and schema
+src/mcp/       MCP tool definitions
+src/app/       Next.js pages and API routes (/api/mcp, /api/tables, /api/stats, ...)
+scripts/       bots.mts, random-bot smoke test
+tests/         vitest suites
+```
+
+## Security note
+
+The web app and the MCP endpoint have no authentication beyond per-player tokens. They are designed for local use; do not expose them to the internet as is.
+
+## License
+
+MIT
