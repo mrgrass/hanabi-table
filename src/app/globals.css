@@ -105,7 +105,11 @@ th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: u
 .discards { display: flex; flex-wrap: wrap; gap: 5px; }
 
 /* ---------- log ---------- */
-.log { max-height: 560px; overflow: auto; margin: 0 -6px; padding: 0 6px; }
+.log { max-height: 560px; overflow-y: auto; overflow-x: hidden; margin: 0 -6px; padding: 0 6px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent; }
+.log::-webkit-scrollbar { width: 5px; }
+.log::-webkit-scrollbar-track { background: transparent; }
+.log::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 99px; }
+.log::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 .ev { padding: 8px 6px; border-bottom: 1px solid var(--line); border-radius: 8px; } .ev:last-child { border-bottom: 0; }
 .ev.sel { background: var(--accent-soft); }
 .evn { display: inline-block; min-width: 24px; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
