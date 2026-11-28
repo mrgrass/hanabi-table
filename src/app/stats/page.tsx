@@ -38,7 +38,6 @@ export default function Stats() {
   if (!rows) return <div className="wrap">Loading…</div>;
   return (
     <div className="wrap">
-      <p><Link href="/">← tables</Link></p>
       <h1>Statistics</h1>
       <div className="panel">
         <h2>Score per game (one line per table)</h2>

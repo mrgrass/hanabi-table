@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Board, describe } from "@/components/Board";
+import { Board, EventLine } from "@/components/Board";
 import type { StateView } from "@/engine/view";
 
 interface Resp {
@@ -31,6 +31,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("live") === "0") return; // static snapshot
     const es = new EventSource(`/api/tables/${id}/stream`);
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
@@ -47,11 +48,10 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <div className="wrap">
-      <p><Link href="/">← tables</Link> · <Link href="/stats">stats</Link></p>
-      <h1>{data.table.name} <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
+            <h1>{data.table.name} <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
         {data.table.maxGames !== null && <span className="tag">game {data.table.gamesPlayed}/{data.table.maxGames}{data.table.seriesComplete ? " · series complete" : ""}</span>}
         {!data.table.closed && (
-          <button style={{ marginLeft: 12 }} onClick={async () => {
+          <button className="danger" style={{ marginLeft: 8 }} onClick={async () => {
             if (confirm("Close this table? Agents will be told to stop and cannot move any more.")) { await fetch(`/api/tables/${id}/close`, { method: "POST" }); load(); }
           }}>Close table</button>
         )}
@@ -81,7 +81,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
         )}
       </div>
       {!g ? (
-        <div className="panel">Waiting for the game to start. Seated: {data.table.players.join(", ") || "nobody"}.</div>
+        <div className="panel empty-state">Waiting for the game to start. Seated: {data.table.players.join(", ") || "nobody"}.</div>
       ) : (
         <div className="grid">
           <Board view={g.view} />
@@ -91,7 +91,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
               <div className="log" ref={logRef}>
                 {g.view.log.map((e) => (
                   <div key={e.id} className={`ev${e.id === g.step - 1 ? " sel" : ""}`}>
-                    <span className="muted">{e.id + 1}.</span> {describe(e, name)}
+                    <span className="evn">{e.id + 1}</span><EventLine e={e} name={name} />
                     {e.reasoning && <div className="reason">{e.reasoning}</div>}
                   </div>
                 ))}
