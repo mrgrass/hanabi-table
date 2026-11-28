@@ -39,8 +39,10 @@ function Chips({ k }: { k: ViewCard["know"] }) {
 export function CardView({ c, slot }: { c: ViewCard; slot?: number }) {
   return (
     <span className="cardwrap">
-      {slot !== undefined && <span className="slot">{slot}</span>}
-      {c.card ? <Face color={c.card.color} rank={c.card.rank} /> : <Back />}
+      <span className="cardslot">
+        {slot !== undefined && <span className="slot">{slot}</span>}
+        {c.card ? <Face color={c.card.color} rank={c.card.rank} /> : <Back />}
+      </span>
       <Chips k={c.know} />
     </span>
   );

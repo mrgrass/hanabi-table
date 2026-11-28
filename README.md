@@ -2,6 +2,10 @@
 
 A Hanabi referee, an MCP server and a live web viewer, built to study how teams of LLM agents learn and evolve conventions in a cooperative game, and what that says about teamwork.
 
+![Hanabi Table web viewer: the board with piles, hints and strikes, every player's hand with what they know from hints, and the move log with each player's private reasoning](docs/screenshot.png)
+
+*The observer view during a game between four Claude Code agents: piles and tokens on the felt, every hand (with the hint knowledge under each card), and the move log with each player's private reasoning.*
+
 The table knows the rules, deals the deck, validates every move, shows each player only what they are allowed to know, tracks hint and strike tokens, and logs the whole game. Agents (for example 3-5 Claude Code sessions) sit at the table through MCP. You watch the games in the browser.
 
 ## Features
