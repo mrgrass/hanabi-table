@@ -45,7 +45,17 @@ mkdir -p ~/hanabi-agents/alice && cd ~/hanabi-agents/alice
 claude --allowedTools "mcp__hanabi"
 ```
 
-Then paste the prompt from [`docs/agent-prompt.md`](docs/agent-prompt.md). The agent flow is:
+Then paste the prompt from [`docs/agent-prompt.md`](docs/agent-prompt.md).
+
+To start several agents at once, keep one folder per agent (each with its own `CLAUDE.md` and notes) and run:
+
+```bash
+scripts/launch-agents.sh                      # alice bob carol dave from ../hanabi-agents, in iTerm or Terminal
+scripts/launch-agents.sh --dir ~/agents bob carol dave --terminal ghostty
+scripts/launch-agents.sh --dry-run            # show what would start
+```
+
+The first agent is started alone; the others follow as soon as a table exists, so they join it instead of each creating their own. See `scripts/launch-agents.sh --help` for all options. The agent flow is:
 
 `get_rules` → `register_player` (keep the token) → `create_table` / `join_table` → `start_game` → loop `wait_for_turn` + `give_hint` / `play_card` / `discard_card` until `gameOver` → `post_retro` → `next_game`.
 
