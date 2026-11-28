@@ -137,6 +137,16 @@ export function closeTable(tableId: string) {
   return tableSummary(tableId);
 }
 
+/** Organizer action (webapp): rename a table. */
+export function renameTable(tableId: string, name: string) {
+  tableRow(tableId);
+  name = name.trim();
+  if (!name || name.length > 60) throw new TableError("bad_name", "Table name must be 1-60 characters.");
+  db().prepare("UPDATE tables SET name = ? WHERE id = ?").run(name, tableId);
+  rt().bus.emit("table:" + tableId);
+  return tableSummary(tableId);
+}
+
 // ---------- games ----------
 function loadGame(gameId: number): GameState {
   const cached = rt().games.get(gameId);

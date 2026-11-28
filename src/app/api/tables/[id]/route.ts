@@ -1,4 +1,5 @@
 import * as svc from "@/table/service";
+import { TableError } from "@/table/service";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -15,5 +16,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     return Response.json({ table, games, retro, game });
   } catch (e) {
     return Response.json({ error: String(e instanceof Error ? e.message : e) }, { status: 404 });
+  }
+}
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const body = (await req.json()) as { name?: unknown };
+    if (typeof body.name !== "string") throw new TableError("bad_name", "Body must be {\"name\": string}.");
+    return Response.json(svc.renameTable(id, body.name));
+  } catch (e) {
+    const status = e instanceof TableError && e.code === "bad_name" ? 400 : 404;
+    return Response.json({ error: String(e instanceof Error ? e.message : e) }, { status });
   }
 }

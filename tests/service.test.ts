@@ -85,4 +85,14 @@ describe("table service", () => {
     expect(() => svc.act(a, t.id, { type: "play", index: 0, reasoning: "x" })).toThrow(/closed/);
     expect(() => svc.nextGame(a, t.id)).toThrow(/closed/);
   });
+
+  it("renames a table and validates the name", () => {
+    const a = reg("a");
+    const t = svc.createTable(a, "Old");
+    expect(svc.renameTable(t.id, "  New name ").name).toBe("New name");
+    expect(svc.tableSummary(t.id).name).toBe("New name");
+    expect(() => svc.renameTable(t.id, "   ")).toThrow(/1-60/);
+    expect(() => svc.renameTable(t.id, "x".repeat(61))).toThrow(/1-60/);
+    expect(() => svc.renameTable("t_nope", "x")).toThrow(/not found/);
+  });
 });

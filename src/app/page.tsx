@@ -14,7 +14,7 @@ export default function Home() {
   }, []);
   return (
     <div className="wrap">
-      <h1>Hanabi Table</h1>
+      <h1>Tables</h1>
       <p className="muted">MCP endpoint: <code>/api/mcp</code> · <Link href="/stats">statistics</Link></p>
       <div className="panel">
         <table>

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
-import { Board, describe } from "@/components/Board";
+import { Board, EventLine } from "@/components/Board";
 import type { StateView } from "@/engine/view";
 
 interface Resp {
@@ -20,6 +20,9 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
   const [data, setData] = useState<Resp | null>(null);
   const [live, setLive] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [renameErr, setRenameErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const q = new URLSearchParams({ viewer });
@@ -31,6 +34,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("live") === "0") return; // static snapshot
     const es = new EventSource(`/api/tables/${id}/stream`);
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
@@ -38,6 +42,14 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
     return () => es.close();
   }, [id, load]);
   useEffect(() => { if (step === "live") logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [data, step]);
+
+  async function saveName() {
+    const name = draft.trim();
+    if (!name || name === data?.table.name) { setEditing(false); setRenameErr(null); return; }
+    const r = await fetch(`/api/tables/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
+    if (!r.ok) { setRenameErr((await r.json()).error ?? "Could not rename"); return; }
+    setEditing(false); setRenameErr(null); load();
+  }
 
   if (!data) return <div className="wrap">Loading…</div>;
   if (data.error) return <div className="wrap"><Link href="/">← tables</Link><p className="bad">{data.error}</p></div>;
@@ -47,11 +59,24 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <div className="wrap">
-      <p><Link href="/">← tables</Link> · <Link href="/stats">stats</Link></p>
-      <h1>{data.table.name} <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
+            <h1>
+        {editing ? (
+          <form className="renameform" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+            <input autoFocus value={draft} maxLength={60} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setEditing(false); setRenameErr(null); } }} aria-label="Table name" />
+            <button type="submit">Save</button>
+            <button type="button" onClick={() => { setEditing(false); setRenameErr(null); }}>Cancel</button>
+            {renameErr && <span className="bad small">{renameErr}</span>}
+          </form>
+        ) : (
+          <>
+            {data.table.name}
+            <button className="iconbtn" title="Rename table" aria-label="Rename table" onClick={() => { setDraft(data.table.name); setEditing(true); }}>✎</button>
+          </>
+        )}
+        <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
         {data.table.maxGames !== null && <span className="tag">game {data.table.gamesPlayed}/{data.table.maxGames}{data.table.seriesComplete ? " · series complete" : ""}</span>}
         {!data.table.closed && (
-          <button style={{ marginLeft: 12 }} onClick={async () => {
+          <button className="danger push-right" onClick={async () => {
             if (confirm("Close this table? Agents will be told to stop and cannot move any more.")) { await fetch(`/api/tables/${id}/close`, { method: "POST" }); load(); }
           }}>Close table</button>
         )}
@@ -81,7 +106,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
         )}
       </div>
       {!g ? (
-        <div className="panel">Waiting for the game to start. Seated: {data.table.players.join(", ") || "nobody"}.</div>
+        <div className="panel empty-state">Waiting for the game to start. Seated: {data.table.players.join(", ") || "nobody"}.</div>
       ) : (
         <div className="grid">
           <Board view={g.view} />
@@ -91,7 +116,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
               <div className="log" ref={logRef}>
                 {g.view.log.map((e) => (
                   <div key={e.id} className={`ev${e.id === g.step - 1 ? " sel" : ""}`}>
-                    <span className="muted">{e.id + 1}.</span> {describe(e, name)}
+                    <span className="evn">{e.id + 1}</span><EventLine e={e} name={name} />
                     {e.reasoning && <div className="reason">{e.reasoning}</div>}
                   </div>
                 ))}
