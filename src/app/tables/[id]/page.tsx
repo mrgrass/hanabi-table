@@ -51,7 +51,7 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
             <h1>{data.table.name} <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
         {data.table.maxGames !== null && <span className="tag">game {data.table.gamesPlayed}/{data.table.maxGames}{data.table.seriesComplete ? " · series complete" : ""}</span>}
         {!data.table.closed && (
-          <button className="danger" style={{ marginLeft: 8 }} onClick={async () => {
+          <button className="danger push-right" onClick={async () => {
             if (confirm("Close this table? Agents will be told to stop and cannot move any more.")) { await fetch(`/api/tables/${id}/close`, { method: "POST" }); load(); }
           }}>Close table</button>
         )}
