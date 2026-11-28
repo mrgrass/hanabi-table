@@ -20,6 +20,9 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
   const [data, setData] = useState<Resp | null>(null);
   const [live, setLive] = useState(false);
   const logRef = useRef<HTMLDivElement>(null);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [renameErr, setRenameErr] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const q = new URLSearchParams({ viewer });
@@ -40,6 +43,14 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
   }, [id, load]);
   useEffect(() => { if (step === "live") logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [data, step]);
 
+  async function saveName() {
+    const name = draft.trim();
+    if (!name || name === data?.table.name) { setEditing(false); setRenameErr(null); return; }
+    const r = await fetch(`/api/tables/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) });
+    if (!r.ok) { setRenameErr((await r.json()).error ?? "Could not rename"); return; }
+    setEditing(false); setRenameErr(null); load();
+  }
+
   if (!data) return <div className="wrap">Loading…</div>;
   if (data.error) return <div className="wrap"><Link href="/">← tables</Link><p className="bad">{data.error}</p></div>;
   const g = data.game;
@@ -48,7 +59,21 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <div className="wrap">
-            <h1>{data.table.name} <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
+            <h1>
+        {editing ? (
+          <form className="renameform" onSubmit={(e) => { e.preventDefault(); saveName(); }}>
+            <input autoFocus value={draft} maxLength={60} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setEditing(false); setRenameErr(null); } }} aria-label="Table name" />
+            <button type="submit">Save</button>
+            <button type="button" onClick={() => { setEditing(false); setRenameErr(null); }}>Cancel</button>
+            {renameErr && <span className="bad small">{renameErr}</span>}
+          </form>
+        ) : (
+          <>
+            {data.table.name}
+            <button className="iconbtn" title="Rename table" aria-label="Rename table" onClick={() => { setDraft(data.table.name); setEditing(true); }}>✎</button>
+          </>
+        )}
+        <span className={`tag ${live ? "live" : ""}`}>{live ? "live" : "offline"}</span> <span className="tag">{data.table.status}</span>
         {data.table.maxGames !== null && <span className="tag">game {data.table.gamesPlayed}/{data.table.maxGames}{data.table.seriesComplete ? " · series complete" : ""}</span>}
         {!data.table.closed && (
           <button className="danger push-right" onClick={async () => {
