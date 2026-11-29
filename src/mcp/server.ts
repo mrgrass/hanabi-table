@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import * as svc from "@/table/service";
 import { COLORS } from "@/engine/types";
+import pkg from "../../package.json";
 
 export const RULES = `HANABI — cooperative card game, 2-5 players, one shared score (max 25).
 Deck: 50 cards, 5 colors (red, yellow, green, blue, white), ranks 1-5 (three 1s, two each of 2-4, one 5 per color).
@@ -25,7 +26,7 @@ const errText = (e: unknown) => ({
 
 /** Builds a fresh server per request (stateless transport). `headerToken` comes from Authorization. */
 export function buildServer(headerToken?: string) {
-  const server = new McpServer({ name: "hanabi-table", version: "0.1.0" });
+  const server = new McpServer({ name: "hanabi-table", version: pkg.version });
   const token = z.string().optional().describe("Your player token from register_player (optional if sent as Bearer header).");
   const tableId = z.string().describe("Table id, e.g. t_ab12cd");
   const reasoning = z.string().describe("Why you make this move. Saved for observers, hidden from other players.");
