@@ -3,9 +3,12 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Board, EventLine } from "@/components/Board";
 import type { StateView } from "@/engine/view";
+import { PlayPanel, type TableInfo } from "@/components/PlayPanel";
+import { HumanLogin } from "@/components/HumanLogin";
+import { useMe } from "@/lib/human";
 
 interface Resp {
-  table: { id: string; name: string; players: string[]; status: string; maxGames: number | null; gamesPlayed: number; seriesComplete: boolean; closed: boolean };
+  table: TableInfo & { name: string; maxGames: number | null; gamesPlayed: number };
   games: { gameId: number; number: number; status: string; score: number; endReason: string | null }[];
   retro: { id: number; gameId: number; player: string; message: string }[];
   game: { gameId: number; total: number; step: number; players: { id: string; name: string }[]; view: StateView } | null;
@@ -23,14 +26,16 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [renameErr, setRenameErr] = useState<string | null>(null);
+  const me = useMe();
 
   const load = useCallback(async () => {
     const q = new URLSearchParams({ viewer });
+    if (me) q.set("me", me.playerId);
     if (gameSel !== "latest") q.set("game", String(gameSel));
     if (step !== "live") q.set("step", String(step));
     const r = await fetch(`/api/tables/${id}?${q}`, { cache: "no-store" });
     setData(await r.json());
-  }, [id, gameSel, viewer, step]);
+  }, [id, gameSel, viewer, step, me]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -56,6 +61,8 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
   const g = data.game;
   const name = (pid: string) => g?.players.find((p) => p.id === pid)?.name ?? pid;
   const retro = data.retro.filter((m) => !g || m.gameId === g.gameId);
+  const seated = !!me && data.table.seats.some((s) => s.id === me.playerId);
+  const live_ = step === "live" && (gameSel === "latest" || gameSel === data.games.at(-1)?.gameId);
 
   return (
     <div className="wrap">
@@ -88,12 +95,12 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
             {data.games.map((x) => <option key={x.gameId} value={x.gameId}>#{x.number} · {x.status === "ended" ? `${x.score} pts` : "playing"}</option>)}
           </select>
         </label>
-        <label>View as{" "}
+        {!seated && <label>View as{" "}
           <select value={viewer} onChange={(e) => setViewer(e.target.value)}>
             <option value="observer">observer (all)</option>
             {g?.players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-        </label>
+        </label>}
         {g && (
           <>
             <button disabled={g.step === 0} onClick={() => setStep(g.step - 1)}>◀</button>
@@ -105,6 +112,10 @@ export default function TablePage({ params }: { params: Promise<{ id: string }> 
           </>
         )}
       </div>
+      {me && <PlayPanel table={data.table} view={g?.view ?? null} interactive={live_} me={me} onDone={load} />}
+      {!me && data.table.status === "lobby" && (
+        <div className="panel row"><span className="muted">Want to play yourself?</span><HumanLogin label="Play as…" onReady={() => {}} /></div>
+      )}
       {!g ? (
         <div className="panel empty-state">Waiting for the game to start. Seated: {data.table.players.join(", ") || "nobody"}.</div>
       ) : (

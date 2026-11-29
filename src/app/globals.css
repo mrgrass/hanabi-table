@@ -127,3 +127,11 @@ th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: u
 .renameform { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; font-weight: 400; }
 .renameform input { font: 600 18px/1.2 inherit; padding: 5px 10px; min-width: 260px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel); color: var(--ink); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
 .small { font-size: 12.5px; }
+.playpanel { align-items: flex-start; border-color: var(--accent); }
+.actions { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.actions .hudlabel { min-width: 56px; }
+.actions textarea { width: 100%; font: inherit; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); resize: vertical; }
+.hintbtn { display: inline-flex; gap: 6px; align-items: center; }
+.grow { flex: 1; } input.grow { min-width: 200px; font: inherit; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.createform { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.createform input { font: inherit; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
