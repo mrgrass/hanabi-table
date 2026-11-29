@@ -21,6 +21,8 @@ export function db(): Database.Database {
     d.pragma("journal_mode = WAL");
     d.exec(SCHEMA);
     const cols = (d.prepare("PRAGMA table_info(tables)").all() as { name: string }[]).map((c) => c.name);
+    const pcols = (d.prepare("PRAGMA table_info(players)").all() as { name: string }[]).map((c) => c.name);
+    if (!pcols.includes("human")) d.exec("ALTER TABLE players ADD COLUMN human INTEGER NOT NULL DEFAULT 0");
     if (!cols.includes("max_games")) d.exec("ALTER TABLE tables ADD COLUMN max_games INTEGER");
     if (!cols.includes("closed")) d.exec("ALTER TABLE tables ADD COLUMN closed INTEGER NOT NULL DEFAULT 0");
     g.__hanabiDb = d;

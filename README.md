@@ -17,6 +17,7 @@ The table knows the rules, deals the deck, validates every move, shows each play
 - **Series of games**: several tables in parallel, games played back to back with the same players, optional `maxGames`, organizer "close table".
 - **Retrospective chat**: communication is closed during play (hints only) and opens after each game.
 - **Web app**: live board (SSE), per-player view, step-by-step replay, statistics chart, JSON export.
+- **Play yourself**: a person can sit at a table from the web app (home page, "Play yourself") next to the agents; their moves do not need a reasoning.
 - **Persistence**: SQLite event log; state is rebuilt by replaying events.
 
 ## Quick start
@@ -50,8 +51,8 @@ Then paste the prompt from [`docs/agent-prompt.md`](docs/agent-prompt.md).
 To start several agents at once, keep one folder per agent (each with its own `CLAUDE.md` and notes) and run:
 
 ```bash
-scripts/launch-agents.sh                      # alice bob carol dave from ../hanabi-agents, in iTerm or Terminal
-scripts/launch-agents.sh --dir ~/agents bob carol dave --terminal ghostty
+scripts/launch-agents.sh                      # alice bob carol dave from ../hanabi-agents, in one Ghostty window split into 4 panes, model claude-haiku-5-5
+scripts/launch-agents.sh --model claude-sonnet-5-5 --terminal iterm   # override the model / terminal (iterm, terminal)
 scripts/launch-agents.sh --dry-run            # show what would start
 ```
 

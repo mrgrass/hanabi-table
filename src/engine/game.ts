@@ -80,7 +80,7 @@ export function applyAction(prev: GameState, playerId: string, action: Action): 
     return err("not_your_turn", `It is ${prev.players[prev.current].name}'s turn.`);
   }
   const reasoning = typeof action.reasoning === "string" ? action.reasoning.trim() : "";
-  if (!reasoning) return err("no_reasoning", "Every move requires a non-empty reasoning.");
+  if (!reasoning && !prev.players[prev.current].human) return err("no_reasoning", "Every move requires a non-empty reasoning.");
   if (reasoning.length > prev.config.maxReasoningLength) {
     return err("reasoning_too_long", `Reasoning exceeds ${prev.config.maxReasoningLength} characters.`);
   }

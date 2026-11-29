@@ -30,9 +30,13 @@ export const bus = () => rt().bus;
 const rid = (n = 4) => randomBytes(n).toString("hex");
 
 // ---------- players ----------
-export interface Player { id: string; name: string }
+export interface Player { id: string; name: string; human?: boolean }
 
-export function registerPlayer(name: string): { playerId: string; token: string; name: string } {
+interface PlayerRow { id: string; name: string; human: number }
+const toPlayer = (r: PlayerRow): Player => (r.human ? { id: r.id, name: r.name, human: true } : { id: r.id, name: r.name });
+
+/** `human` marks a person playing from the web app: their moves do not require a reasoning. */
+export function registerPlayer(name: string, human = false): { playerId: string; token: string; name: string } {
   name = name.trim();
   if (!name || name.length > 40) throw new TableError("bad_name", "Name must be 1-40 characters.");
   if (db().prepare("SELECT 1 FROM players WHERE name = ?").get(name)) {
@@ -40,16 +44,16 @@ export function registerPlayer(name: string): { playerId: string; token: string;
   }
   const id = "p_" + rid(3);
   const token = rid(16);
-  db().prepare("INSERT INTO players (id, name, token, created) VALUES (?,?,?,?)").run(id, name, token, Date.now());
+  db().prepare("INSERT INTO players (id, name, token, created, human) VALUES (?,?,?,?,?)").run(id, name, token, Date.now(), human ? 1 : 0);
   return { playerId: id, token, name };
 }
 
 export function authenticate(token: string | undefined): Player {
   const row = token
-    ? (db().prepare("SELECT id, name FROM players WHERE token = ?").get(token) as Player | undefined)
+    ? (db().prepare("SELECT id, name, human FROM players WHERE token = ?").get(token) as PlayerRow | undefined)
     : undefined;
   if (!row) throw new TableError("unauthorized", "Missing or invalid player token.");
-  return row;
+  return toPlayer(row);
 }
 
 // ---------- tables ----------
@@ -62,9 +66,9 @@ function tableRow(id: string): TableRow {
 }
 
 export function seatedPlayers(tableId: string): Player[] {
-  return db()
-    .prepare("SELECT p.id, p.name FROM table_players tp JOIN players p ON p.id = tp.player_id WHERE tp.table_id = ? ORDER BY tp.seat")
-    .all(tableId) as Player[];
+  return (db()
+    .prepare("SELECT p.id, p.name, p.human FROM table_players tp JOIN players p ON p.id = tp.player_id WHERE tp.table_id = ? ORDER BY tp.seat")
+    .all(tableId) as PlayerRow[]).map(toPlayer);
 }
 
 function latestGameRow(tableId: string) {
@@ -111,6 +115,7 @@ export function tableSummary(tableId: string) {
     id: t.id,
     name: t.name,
     players: seatedPlayers(tableId).map((p) => p.name),
+    seats: seatedPlayers(tableId).map((p) => ({ id: p.id, name: p.name, human: !!p.human })),
     status,
     gamesPlayed,
     maxGames: t.max_games,

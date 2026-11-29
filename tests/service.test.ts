@@ -34,6 +34,20 @@ describe("table service", () => {
     expect(() => svc.nextGame(a, t.id)).toThrow(/not over/);
   });
 
+  it("lets a human move without reasoning, while agents still need one", () => {
+    const h = svc.authenticate(svc.registerPlayer(`human${n++}`, true).token);
+    const a = reg("a");
+    const t = svc.createTable(h, "T", {}, "seed");
+    svc.joinTable(a, t.id);
+    expect(svc.tableSummary(t.id).seats.map((s) => s.human)).toEqual([true, false]);
+    svc.startGame(h, t.id);
+    svc.act(h, t.id, { type: "play", index: 0, reasoning: "" });
+    expect(() => svc.act(a, t.id, { type: "play", index: 0, reasoning: "" })).toThrow(/reasoning/);
+    // survives a cache loss (replay of an event with empty reasoning)
+    (globalThis as unknown as { __hanabiRt?: unknown }).__hanabiRt = undefined;
+    expect(svc.getState(a, t.id).turn).toBe(1);
+  });
+
   it("rebuilds state from SQLite after cache loss", async () => {
     const [a, b] = [reg("a"), reg("b")];
     const t = svc.createTable(a, "T");

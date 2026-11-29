@@ -8,7 +8,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const table = svc.tableSummary(id);
     const games = svc.gamesOf(id);
     const gameId = q.get("game") ? Number(q.get("game")) : games.at(-1)?.gameId;
-    const viewer = q.get("viewer") || "observer";
+    // A person seated at this table always sees it as themselves (their own hand stays hidden).
+    const meId = q.get("me");
+    const viewer = meId && table.seats.some((s) => s.id === meId) ? meId : q.get("viewer") || "observer";
     const stepQ = q.get("step");
     const retro = svc.retroMessages(id);
     if (gameId === undefined) return Response.json({ table, games, retro, game: null });

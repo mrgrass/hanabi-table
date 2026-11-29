@@ -42,6 +42,8 @@ export interface GameConfig {
 export interface PlayerInfo {
   id: string;
   name: string;
+  /** A person playing from the web app: their moves do not need a reasoning. */
+  human?: boolean;
 }
 
 export type Action =
